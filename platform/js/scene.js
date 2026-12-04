@@ -1,0 +1,334 @@
+const NS = "http://www.w3.org/2000/svg";
+
+function el(name, attrs) {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  return node;
+}
+
+function pipe(parent, d) {
+  parent.appendChild(el("path", {
+    d,
+    fill: "none",
+    stroke: "#8aa3b3",
+    "stroke-width": 14,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+  }));
+  const flow = el("path", {
+    d,
+    fill: "none",
+    stroke: "#e7f8ff",
+    "stroke-width": 4,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "stroke-dasharray": "10 12",
+  });
+  parent.appendChild(flow);
+  return flow;
+}
+
+export function createScene(container) {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let svg = null;
+  let built = "";
+  let range = 1;
+  let waters = [];
+  let surfaces = [];
+  let levelTexts = [];
+  let flowPaths = [];
+  let flowMarks = [];
+  let scaleText = null;
+  let phases = [];
+
+  function mount(markup) {
+    container.replaceChildren();
+    svg = el("svg", { viewBox: markup.viewBox, role: "img", "aria-label": markup.label });
+    if (markup.pixelWidth) {
+      svg.setAttribute("width", markup.pixelWidth);
+      svg.setAttribute("height", markup.pixelHeight);
+    } else {
+      svg.style.width = "100%";
+      svg.style.height = "auto";
+    }
+    const defs = el("defs", {});
+    const gradient = el("linearGradient", { id: "waterGrad", x1: "0", y1: "0", x2: "0", y2: "1" });
+    gradient.appendChild(el("stop", { offset: "0", "stop-color": "#8fe4f8" }));
+    gradient.appendChild(el("stop", { offset: "1", "stop-color": "#0b7ea4" }));
+    defs.appendChild(gradient);
+    markup.tanks.forEach((_, index) => {
+      const clip = el("clipPath", { id: `clip-${index}` });
+      const rect = markup.tanks[index];
+      clip.appendChild(el("rect", {
+        x: rect.x + 6,
+        y: rect.y + 8,
+        width: rect.w - 12,
+        height: rect.h - 16,
+        rx: 8,
+      }));
+      defs.appendChild(clip);
+    });
+    svg.appendChild(defs);
+    svg.appendChild(el("rect", {
+      x: 0,
+      y: 0,
+      width: markup.width,
+      height: markup.height,
+      fill: "#f3fbfe",
+    }));
+    const pipes = el("g", {});
+    flowPaths = markup.pipes.map((item) => pipe(pipes, item.d));
+    svg.appendChild(pipes);
+    waters = [];
+    surfaces = [];
+    levelTexts = [];
+    markup.tanks.forEach((tank, index) => {
+      const group = el("g", {});
+      group.appendChild(el("rect", {
+        x: tank.x,
+        y: tank.y,
+        width: tank.w,
+        height: tank.h,
+        rx: 14,
+        fill: "rgba(255,255,255,0.55)",
+        stroke: tank.controlled ? "#0b6bcb" : "#6d93a6",
+        "stroke-width": tank.controlled ? 3.5 : 2.5,
+      }));
+      group.appendChild(el("ellipse", {
+        cx: tank.x + tank.w / 2,
+        cy: tank.y + 8,
+        rx: tank.w / 2 - 2,
+        ry: 8,
+        fill: "#d7ebf5",
+        stroke: "#6d93a6",
+      }));
+      const water = el("rect", {
+        x: tank.x + 6,
+        y: tank.y + tank.h - 20,
+        width: tank.w - 12,
+        height: 12,
+        fill: "url(#waterGrad)",
+        "clip-path": `url(#clip-${index})`,
+      });
+      const surface = el("ellipse", {
+        cx: tank.x + tank.w / 2,
+        cy: tank.y + tank.h - 20,
+        rx: tank.w / 2 - 14,
+        ry: 6,
+        fill: "#d8f6ff",
+        "clip-path": `url(#clip-${index})`,
+      });
+      group.appendChild(water);
+      group.appendChild(surface);
+      const name = el("text", {
+        x: tank.x + tank.w / 2,
+        y: tank.y + 36,
+        "text-anchor": "middle",
+        fill: "#16384a",
+        "font-size": 15,
+        "font-weight": 700,
+      });
+      name.textContent = tank.name;
+      group.appendChild(name);
+      if (tank.controlled) {
+        const tag = el("text", {
+          x: tank.x + tank.w / 2,
+          y: tank.y - 10,
+          "text-anchor": "middle",
+          fill: "#0b6bcb",
+          "font-size": 14,
+          "font-weight": 700,
+        });
+        tag.textContent = "被控";
+        group.appendChild(tag);
+      }
+      const level = el("text", {
+        x: tank.x + tank.w / 2,
+        y: tank.y + 62,
+        "text-anchor": "middle",
+        fill: "#16384a",
+        "font-size": 14,
+        stroke: "rgba(243,251,254,0.92)",
+        "stroke-width": 4,
+        "paint-order": "stroke",
+      });
+      group.appendChild(level);
+      svg.appendChild(group);
+      waters.push({ node: water, tank });
+      surfaces.push({ node: surface, tank });
+      levelTexts.push(level);
+    });
+    flowMarks = markup.marks.map((mark) => {
+      const text = el("text", {
+        x: mark.x,
+        y: mark.y,
+        "text-anchor": "middle",
+        fill: "#16384a",
+        "font-size": 14,
+      });
+      svg.appendChild(text);
+      return text;
+    });
+    scaleText = el("text", {
+      x: 18,
+      y: 28,
+      fill: "#4b6278",
+      "font-size": 14,
+    });
+    svg.appendChild(scaleText);
+    container.appendChild(svg);
+    phases = flowPaths.map(() => 0);
+  }
+
+  function layout(snapshot) {
+    const count = snapshot.levels.length;
+    if (snapshot.kind === "single") {
+      const tank = { x: 320, y: 48, w: 180, h: 210, name: "水槽", controlled: true };
+      return {
+        width: 820,
+        height: 340,
+        viewBox: "0 0 820 340",
+        label: "单容水槽",
+        tanks: [tank],
+        pipes: [
+          { d: "M 40 78 H 250 V 56 H 410" },
+          { d: "M 500 210 H 620 V 250 H 760" },
+        ],
+        marks: [{ x: 150, y: 68 }, { x: 680, y: 236 }],
+      };
+    }
+    if (snapshot.kind === "interacting") {
+      return {
+        width: 880,
+        height: 390,
+        viewBox: "0 0 880 390",
+        label: "相互作用双容水槽",
+        tanks: [
+          { x: 150, y: 42, w: 170, h: 200, name: "水槽1", controlled: false },
+          { x: 540, y: 42, w: 170, h: 200, name: "水槽2", controlled: true },
+        ],
+        pipes: [
+          { d: "M 36 70 H 235" },
+          { d: "M 235 242 V 300 H 625 V 242" },
+          { d: "M 710 190 H 790 V 250 H 850" },
+        ],
+        marks: [{ x: 110, y: 60 }, { x: 430, y: 328 }, { x: 790, y: 176 }],
+      };
+    }
+    const tankW = 108;
+    const gap = 52;
+    const left = 96;
+    const top = 42;
+    const tankH = 180;
+    const width = left + count * tankW + (count - 1) * gap + 90;
+    const height = 330;
+    const tanks = Array.from({ length: count }, (_, index) => ({
+      x: left + index * (tankW + gap),
+      y: top,
+      w: tankW,
+      h: tankH,
+      name: `水槽${index + 1}`,
+      controlled: index === count - 1,
+    }));
+    const pipes = [{ d: `M 24 78 H ${tanks[0].x + 20}` }];
+    for (let index = 0; index < count - 1; index += 1) {
+      const from = tanks[index];
+      const to = tanks[index + 1];
+      const mid = from.x + tankW + gap / 2;
+      pipes.push({ d: `M ${from.x + tankW} ${top + 58} H ${mid} V ${top + 16} H ${to.x}` });
+    }
+    const last = tanks[count - 1];
+    pipes.push({ d: `M ${last.x + tankW} ${top + tankH - 36} H ${last.x + tankW + 28} V ${top + tankH + 16}` });
+    return {
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      pixelWidth: width,
+      pixelHeight: height,
+      label: "串联多容水槽",
+      tanks,
+      pipes,
+      marks: [{ x: 58, y: 68 }, { x: last.x + tankW + 36, y: top + tankH - 8 }],
+    };
+  }
+
+  function update(snapshot) {
+    const key = `${snapshot.kind}:${snapshot.levels.length}`;
+    if (key !== built) {
+      built = key;
+      range = 1;
+      mount(layout(snapshot));
+    }
+    const needed = Math.max(0.8, snapshot.sp, ...snapshot.levels) * 1.18;
+    range = needed > range ? needed : Math.max(needed, range * 0.992);
+    const inner = (tank, level) => {
+      const top = tank.y + 8;
+      const height = tank.h - 16;
+      const ratio = Math.max(0, Math.min(1, level / range));
+      const waterH = Math.max(2, ratio * height);
+      return { y: top + height - waterH, h: waterH };
+    };
+    snapshot.levels.forEach((level, index) => {
+      const box = inner(waters[index].tank, level);
+      waters[index].node.setAttribute("y", box.y);
+      waters[index].node.setAttribute("height", box.h);
+      surfaces[index].node.setAttribute("cy", box.y);
+      levelTexts[index].textContent = `${level.toFixed(3)} m`;
+    });
+    if (scaleText) scaleText.textContent = `显示 0–${range.toFixed(2)} m`;
+    const values = pipeFlows(snapshot);
+    const marks = markFlows(snapshot);
+    flowMarks.forEach((mark, index) => {
+      const value = marks[index];
+      if (value === undefined) {
+        mark.textContent = "";
+        return;
+      }
+      const reverse = value < -0.0005;
+      mark.textContent = `${flowLabel(snapshot.kind, index, reverse)} ${value.toFixed(3)}`;
+    });
+    flowPaths.forEach((path, index) => {
+      const value = values[index] || 0;
+      path.dataset.flow = String(value);
+      path.setAttribute("stroke", value < -0.0005 ? "#ffd0a8" : "#e7f8ff");
+    });
+  }
+
+  function tick(realDt) {
+    if (reduceMotion) return;
+    flowPaths.forEach((path, index) => {
+      const value = Number(path.dataset.flow) || 0;
+      if (Math.abs(value) < 0.008) return;
+      const direction = value < 0 ? -1 : 1;
+      phases[index] += realDt * (18 + Math.min(90, Math.abs(value) * 70)) * direction;
+      path.setAttribute("stroke-dashoffset", String(-phases[index]));
+    });
+  }
+
+  function destroy() {
+    container.replaceChildren();
+    svg = null;
+    built = "";
+  }
+
+  return { update, tick, destroy };
+}
+
+function pipeFlows(snapshot) {
+  const { flows } = snapshot;
+  if (snapshot.kind === "series") return [flows.inlet, ...flows.links, flows.outlets[0]];
+  if (snapshot.kind === "interacting") return [flows.inlet, flows.links[0], flows.outlets[0]];
+  return [flows.inlet, flows.outlets[0]];
+}
+
+function markFlows(snapshot) {
+  const { flows } = snapshot;
+  if (snapshot.kind === "interacting") return [flows.inlet, flows.links[0], flows.outlets[0]];
+  return [flows.inlet, flows.outlets[0]];
+}
+
+function flowLabel(kind, index, reverse) {
+  if (kind === "interacting" && index === 1) return reverse ? "槽间反向" : "槽间";
+  if (index === 0) return "进水";
+  return "出流";
+}

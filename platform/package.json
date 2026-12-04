@@ -1,0 +1,9 @@
+{
+  "name": "process-control-virtual-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/verify.mjs",
+    "start": "python serve.py"
+  }
+}
