@@ -1,5 +1,5 @@
 /** 实验注册表：大厅和路由只根据这里生成入口。 */
-export const EXPERIMENTS = [
+export const BASIC_EXPERIMENTS = [
   {
     id: "single",
     kind: "single",
@@ -24,40 +24,37 @@ export const EXPERIMENTS = [
     detail: "槽间流量为 (H₁ − H₂)/R₁，末槽出流为 H₂/R₂，允许反向流动。调节首槽进水，控制第二槽液位。",
     available: true,
   },
-  {
-    id: "temperature",
-    kind: null,
-    name: "温度控制",
-    summary: "预留入口，首版尚未建设。",
-    detail: "",
-    available: false,
-  },
-  {
-    id: "cascade",
-    kind: null,
-    name: "串级控制",
-    summary: "预留入口，首版尚未建设。",
-    detail: "",
-    available: false,
-  },
+];
+
+export const BATH_PROJECT = {
+  id: "bath",
+  name: "碳纤维凝固浴过程控制项目",
+  available: true,
+  kind: null,
+};
+
+export const BATH_LOOPS = [
   {
     id: "bath-temp",
-    kind: null,
-    name: "凝固浴温度控制",
-    summary: "预留入口，首版尚未建设。",
-    detail: "",
-    available: false,
+    kind: "bath-temp",
+    name: "凝固浴水槽温度控制",
+    detail: "调节加热功率，控制凝固浴温度。",
+    available: true,
+    parent: "bath",
   },
   {
-    id: "bath-level",
+    id: "bath-conc",
     kind: null,
-    name: "凝固浴液位控制",
-    summary: "预留入口，首版尚未建设。",
-    detail: "",
-    available: false,
+    name: "凝固浴进水浓度控制",
+    detail: "凝固浴进水浓度控制回路。",
+    available: true,
+    parent: "bath",
   },
 ];
 
 export function findExperiment(id) {
-  return EXPERIMENTS.find((item) => item.id === id) || null;
+  if (id === BATH_PROJECT.id) return BATH_PROJECT;
+  return BASIC_EXPERIMENTS.find((item) => item.id === id)
+    || BATH_LOOPS.find((item) => item.id === id)
+    || null;
 }

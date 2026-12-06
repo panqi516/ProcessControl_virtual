@@ -95,13 +95,53 @@ h2 { font-size: 1.15rem; }
   margin: 0;
 }
 
+.page-intro { margin-bottom: 20px; }
+
 .footnote { margin-top: 18px; font-size: 0.875rem; }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 16px;
-  margin-top: 18px;
+}
+
+.hall-block + .hall-block { margin-top: 28px; }
+
+.hall-block > h2 { margin: 0 0 12px; }
+
+.hall-project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.hall-project h2 { margin: 0; }
+
+.bath-panel { padding: 12px; }
+
+.bath-figure {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 250px);
+  object-fit: contain;
+  background: #e6ebef;
+  border-radius: 12px;
+}
+
+.bath-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.plant-tf {
+  margin: 0 0 12px;
+  color: #0c3a5e;
+  font-weight: 700;
 }
 
 .card {

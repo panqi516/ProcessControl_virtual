@@ -252,15 +252,16 @@ export function createScene(container) {
 
   function layout(snapshot) {
     const count = snapshot.levels.length;
-    if (snapshot.kind === "single") {
-      const tank = { x: 250, y: 36, w: 180, h: 210, name: "水槽", controlled: true };
+    if (snapshot.kind === "single" || snapshot.kind === "bath-temp") {
+      const bath = snapshot.kind === "bath-temp";
+      const tank = { x: 250, y: 36, w: 180, h: 210, name: bath ? "凝固浴" : "水槽", controlled: true };
       const inletY = tank.y + 16;
       const outletY = tank.y + tank.h - 16;
       return {
         width: 760,
         height: outletY + 48,
         viewBox: `0 0 760 ${outletY + 48}`,
-        label: "单容水槽",
+        label: bath ? "凝固浴水槽" : "单容水槽",
         tanks: [tank],
         pipes: [
           { d: `M 36 ${inletY} H ${tank.x}` },
@@ -295,9 +296,15 @@ export function createScene(container) {
       waters[index].node.setAttribute("y", box.y);
       waters[index].node.setAttribute("height", box.h);
       surfaces[index].node.setAttribute("cy", box.y);
-      levelTexts[index].textContent = `${level.toFixed(3)} m`;
+      levelTexts[index].textContent = snapshot.kind === "bath-temp"
+        ? `${level.toFixed(2)} °C`
+        : `${level.toFixed(3)} m`;
     });
-    if (scaleText) scaleText.textContent = `显示 0–${range.toFixed(2)} m`;
+    if (scaleText) {
+      scaleText.textContent = snapshot.kind === "bath-temp"
+        ? `显示 0–${range.toFixed(1)} °C`
+        : `显示 0–${range.toFixed(2)} m`;
+    }
     const values = pipeFlows(snapshot);
     const marks = markFlows(snapshot);
     flowMarks.forEach((mark, index) => {
@@ -307,7 +314,10 @@ export function createScene(container) {
         return;
       }
       const reverse = value < -0.0005;
-      mark.textContent = `${flowLabel(snapshot.kind, index, reverse)} ${value.toFixed(3)}`;
+      const label = flowLabel(snapshot.kind, index, reverse);
+      mark.textContent = snapshot.kind === "bath-temp"
+        ? `${label} ${value.toFixed(1)}%`
+        : `${label} ${value.toFixed(3)}`;
     });
     flowPaths.forEach((path, index) => {
       const value = values[index] || 0;
@@ -338,6 +348,7 @@ export function createScene(container) {
 
 function pipeFlows(snapshot) {
   const { flows } = snapshot;
+  if (snapshot.kind === "bath-temp") return [flows.inlet / 100, 0];
   if (snapshot.kind === "series") return [flows.inlet, ...flows.links, flows.outlets[0]];
   if (snapshot.kind === "interacting") return [flows.inlet, flows.links[0], flows.outlets[0]];
   return [flows.inlet, flows.outlets[0]];
@@ -345,11 +356,13 @@ function pipeFlows(snapshot) {
 
 function markFlows(snapshot) {
   const { flows } = snapshot;
+  if (snapshot.kind === "bath-temp") return [flows.inlet];
   if (snapshot.kind === "interacting") return [flows.inlet, flows.links[0], flows.outlets[0]];
   return [flows.inlet, flows.outlets[0]];
 }
 
 function flowLabel(kind, index, reverse) {
+  if (kind === "bath-temp" && index === 0) return "加热";
   if (kind === "interacting" && index === 1) return reverse ? "槽间反向" : "槽间";
   if (index === 0) return "进水";
   return "出流";

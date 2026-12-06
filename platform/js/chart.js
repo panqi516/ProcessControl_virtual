@@ -68,7 +68,9 @@ export function createChart(canvas) {
       levelMax = Math.max(levelMax, row.sp, ...row.levels);
     }
     levelMax *= 1.12;
-    const flowMax = 2;
+    const flowMax = snapshot.kind === "bath-temp" ? 100 : 2;
+    const leftLabel = snapshot.kind === "bath-temp" ? "温度 (°C)" : "液位 (m)";
+    const rightLabel = snapshot.kind === "bath-temp" ? "加热功率 (%)" : "流量 (m³/s)";
     const xOf = (time) => pad.left + ((time - start) / Math.max(1e-6, end - start)) * plotW;
     const yLevel = (value) => pad.top + (1 - value / levelMax) * plotH;
     const yFlow = (value) => pad.top + (1 - Math.min(flowMax, Math.max(0, value)) / flowMax) * plotH;
@@ -115,13 +117,13 @@ export function createChart(canvas) {
     context.translate(16, pad.top + plotH / 2);
     context.rotate(-Math.PI / 2);
     context.fillStyle = "#0369a1";
-    context.fillText("液位 (m)", 0, 0);
+    context.fillText(leftLabel, 0, 0);
     context.restore();
     context.save();
     context.translate(width - 16, pad.top + plotH / 2);
     context.rotate(Math.PI / 2);
     context.fillStyle = "#b91c1c";
-    context.fillText("流量 (m³/s)", 0, 0);
+    context.fillText(rightLabel, 0, 0);
     context.restore();
 
     function stroke(read, color, dashed, axis) {

@@ -1,12 +1,16 @@
 import { createPid } from "./pid.js";
 import {
   DT,
+  HEAT_MAX,
+  HEAT_MIN,
   QI_MAX,
   QI_MIN,
+  bathDelaySamples,
   defaultConfig,
   flows,
   normalizeConfig,
   rk4Step,
+  stepBathTemperature,
   tankCount,
   tankOutflows,
 } from "./models.js";
@@ -31,23 +35,39 @@ export function createExperiment(kind, rawConfig) {
   let state = [];
   let history = [];
   let scriptError = "";
+  let delayLine = [];
   const pid = createPid(DT);
+  const heat = kind === "bath-temp";
+
+  function outputLevels() {
+    if (heat) return [state[state.length - 1]];
+    return state.slice();
+  }
 
   function sample(qi) {
     return {
       t: simTime(steps),
-      levels: state.slice(),
+      levels: outputLevels(),
       sp: config.sp,
       qi,
       mode,
     };
   }
 
+  function fillDelay(power) {
+    delayLine = Array.from({ length: bathDelaySamples(config.theta) }, () => power);
+  }
+
   function reinit() {
     running = false;
     steps = 0;
     pid.reset();
-    state = Array.from({ length: tankCount(kind, config) }, () => config.H0);
+    if (heat) {
+      state = Array.from({ length: config.order }, () => config.y0);
+      fillDelay(config.qi);
+    } else {
+      state = Array.from({ length: tankCount(kind, config) }, () => config.H0);
+    }
     history = [sample(config.qi)];
   }
 
@@ -65,8 +85,8 @@ export function createExperiment(kind, rawConfig) {
         ki: config.ki,
         kd: config.kd,
         uManual: config.qi,
-        uMin: QI_MIN,
-        uMax: QI_MAX,
+        uMin: heat ? HEAT_MIN : QI_MIN,
+        uMax: heat ? HEAT_MAX : QI_MAX,
       });
       scriptError = "";
     } catch (error) {
@@ -75,7 +95,16 @@ export function createExperiment(kind, rawConfig) {
       scriptError = error instanceof Error ? error.message : "离散 PID 运行出错";
       return history.length ? history[history.length - 1].qi : config.qi;
     }
-    state = rk4Step(kind, config, state, qi, DT);
+    if (heat) {
+      const uDelayed = delayLine.length ? delayLine[0] : qi;
+      if (delayLine.length) {
+        delayLine.push(qi);
+        delayLine.shift();
+      }
+      state = stepBathTemperature(config, state, uDelayed, DT);
+    } else {
+      state = rk4Step(kind, config, state, qi, DT);
+    }
     steps += 1;
     history.push(sample(qi));
     if (history.length > HISTORY_LIMIT) {
@@ -93,6 +122,12 @@ export function createExperiment(kind, rawConfig) {
     if (ki !== undefined) config.ki = ki;
     reinit();
     return { ok: true, errors: [] };
+  }
+
+  function commitBath(next) {
+    const merged = { ...config, ...next };
+    merged.qi = Math.min(HEAT_MAX, Math.max(HEAT_MIN, merged.y0 / merged.K));
+    return commitPlant(merged);
   }
 
   return {
@@ -156,7 +191,9 @@ export function createExperiment(kind, rawConfig) {
       return { ok: true, errors: [] };
     },
     setSetpoint(value) {
-      if (!Number.isFinite(value) || value < 0) return reject("目标液位须为不小于 0 的数值");
+      if (!Number.isFinite(value) || value < 0) {
+        return reject(heat ? "目标温度须为不小于 0 的数值" : "目标液位须为不小于 0 的数值");
+      }
       config.sp = value;
       if (steps === 0) history[0].sp = value;
       return { ok: true, errors: [] };
@@ -178,11 +215,18 @@ export function createExperiment(kind, rawConfig) {
       }
     },
     setManualQi(value) {
-      if (!Number.isFinite(value) || value < QI_MIN || value > QI_MAX) {
+      if (heat) {
+        if (!Number.isFinite(value) || value < HEAT_MIN || value > HEAT_MAX) {
+          return reject("加热功率须在 0 到 100% 之间");
+        }
+      } else if (!Number.isFinite(value) || value < QI_MIN || value > QI_MAX) {
         return reject("进水流量须在 0 到 2 m³/s 之间");
       }
       config.qi = value;
-      if (steps === 0) history[0].qi = value;
+      if (steps === 0) {
+        history[0].qi = value;
+        if (heat) fillDelay(value);
+      }
       return { ok: true, errors: [] };
     },
     setArea(value) {
@@ -210,6 +254,41 @@ export function createExperiment(kind, rawConfig) {
       if (same(value, config.H0)) return { ok: true, errors: [] };
       return commitPlant({ H0: value });
     },
+    setBathOrder(value) {
+      if (!heat) return reject("只有凝固浴温度对象可以修改阶数");
+      if (running) return reject("运行中不能修改对象参数");
+      if (!Number.isInteger(value) || value < 1 || value > 3) return reject("阶数须为 1 到 3 的整数");
+      if (value === config.order) return { ok: true, errors: [] };
+      return commitBath({ order: value });
+    },
+    setBathGain(value) {
+      if (!heat) return reject("只有凝固浴温度对象可以修改增益");
+      if (running) return reject("运行中不能修改对象参数");
+      if (!Number.isFinite(value) || !(value > 0)) return reject("增益须为大于 0 的数值");
+      if (same(value, config.K)) return { ok: true, errors: [] };
+      return commitBath({ K: value });
+    },
+    setBathTau(value) {
+      if (!heat) return reject("只有凝固浴温度对象可以修改时间常数");
+      if (running) return reject("运行中不能修改对象参数");
+      if (!Number.isFinite(value) || !(value > 0)) return reject("时间常数须为大于 0 的数值");
+      if (same(value, config.tau)) return { ok: true, errors: [] };
+      return commitBath({ tau: value });
+    },
+    setBathDelay(value) {
+      if (!heat) return reject("只有凝固浴温度对象可以修改纯滞后");
+      if (running) return reject("运行中不能修改对象参数");
+      if (!Number.isFinite(value) || value < 0 || value > 180) return reject("纯滞后须在 0 到 180 s 之间");
+      if (same(value, config.theta)) return { ok: true, errors: [] };
+      return commitBath({ theta: value });
+    },
+    setBathInitial(value) {
+      if (!heat) return reject("只有凝固浴温度对象可以修改初始温度");
+      if (running) return reject("运行中不能修改对象参数");
+      if (!Number.isFinite(value) || value < 0 || value > 200) return reject("初始温度须在 0 到 200 °C 之间");
+      if (same(value, config.y0)) return { ok: true, errors: [] };
+      return commitBath({ y0: value });
+    },
     setTankCount(value) {
       if (kind !== "series") return reject("只有串联多容可以修改水槽数量");
       if (running) return reject("运行中不能修改水槽数量");
@@ -221,12 +300,13 @@ export function createExperiment(kind, rawConfig) {
     },
     snapshot() {
       const qi = history.length ? history[history.length - 1].qi : config.qi;
-      const pv = state[state.length - 1];
+      const levels = outputLevels();
+      const pv = levels[levels.length - 1];
       return {
         kind,
-        levels: state.slice(),
-        outflows: tankOutflows(kind, config, state),
-        flows: flows(kind, config, state, qi),
+        levels,
+        outflows: heat ? [] : tankOutflows(kind, config, state),
+        flows: heat ? { inlet: qi, links: [], outlets: [] } : flows(kind, config, state, qi),
         sp: config.sp,
         pv,
         error: config.sp - pv,
@@ -239,7 +319,7 @@ export function createExperiment(kind, rawConfig) {
         steps,
         history,
         config: { ...config },
-        controlledIndex: state.length - 1,
+        controlledIndex: heat ? 0 : state.length - 1,
         capped: history.length >= HISTORY_LIMIT,
         scriptError,
       };
