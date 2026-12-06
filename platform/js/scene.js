@@ -28,6 +28,56 @@ function pipe(parent, d) {
   return flow;
 }
 
+const STAGE_NOTE = "后一级水槽绘于前一级下方，仅为便于观察，并不代表实际安装高度。";
+
+function stackedTanks(count, label, names, showLink) {
+  const tankW = 168;
+  const tankH = 156;
+  const gapY = 44;
+  const x = 210;
+  const top = 52;
+  const width = 760;
+  const height = top + count * tankH + Math.max(0, count - 1) * gapY + 36;
+  const tanks = Array.from({ length: count }, (_, index) => ({
+    x,
+    y: top + index * (tankH + gapY),
+    w: tankW,
+    h: tankH,
+    name: names[index] || `水槽${index + 1}`,
+    controlled: index === count - 1,
+  }));
+  const pipes = [];
+  const first = tanks[0];
+  pipes.push({ d: `M 36 ${first.y + 16} H ${first.x}` });
+  for (let index = 0; index < count - 1; index += 1) {
+    const from = tanks[index];
+    const to = tanks[index + 1];
+    const yOut = from.y + from.h - 16;
+    const yIn = to.y + 16;
+    const right = from.x + from.w;
+    pipes.push({ d: `M ${right} ${yOut} H ${right + 78} V ${yIn} H ${right}` });
+  }
+  const last = tanks[count - 1];
+  const outletY = last.y + last.h - 16;
+  pipes.push({ d: `M ${last.x + last.w} ${outletY} H ${width - 36}` });
+  const marks = [{ x: 118, y: first.y + 2 }];
+  if (showLink) {
+    const from = tanks[0];
+    marks.push({ x: from.x + from.w + 40, y: from.y + from.h + gapY / 2 + 4 });
+  }
+  marks.push({ x: width - 120, y: outletY - 16 });
+  return {
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
+    label,
+    note: STAGE_NOTE,
+    tanks,
+    pipes,
+    marks,
+  };
+}
+
 export function createScene(container) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let svg = null;
@@ -169,9 +219,20 @@ export function createScene(container) {
       svg.appendChild(text);
       return text;
     });
+    if (markup.note) {
+      const note = el("text", {
+        x: markup.width / 2,
+        y: 26,
+        "text-anchor": "middle",
+        fill: "#4b6278",
+        "font-size": 14,
+      });
+      note.textContent = markup.note;
+      svg.appendChild(note);
+    }
     scaleText = el("text", {
       x: 18,
-      y: 28,
+      y: markup.height - 16,
       fill: "#4b6278",
       "font-size": 14,
     });
@@ -183,73 +244,25 @@ export function createScene(container) {
   function layout(snapshot) {
     const count = snapshot.levels.length;
     if (snapshot.kind === "single") {
-      const tank = { x: 320, y: 48, w: 180, h: 210, name: "水槽", controlled: true };
+      const tank = { x: 250, y: 36, w: 180, h: 210, name: "水槽", controlled: true };
+      const inletY = tank.y + 16;
+      const outletY = tank.y + tank.h - 16;
       return {
-        width: 820,
-        height: 340,
-        viewBox: "0 0 820 340",
+        width: 760,
+        height: outletY + 48,
+        viewBox: `0 0 760 ${outletY + 48}`,
         label: "单容水槽",
         tanks: [tank],
         pipes: [
-          { d: "M 40 78 H 250 V 56 H 410" },
-          { d: "M 500 210 H 620 V 250 H 760" },
+          { d: `M 36 ${inletY} H ${tank.x}` },
+          { d: `M ${tank.x + tank.w} ${outletY} H 700` },
         ],
-        marks: [{ x: 150, y: 68 }, { x: 680, y: 236 }],
+        marks: [{ x: 140, y: inletY - 14 }, { x: 600, y: outletY - 14 }],
       };
     }
-    if (snapshot.kind === "interacting") {
-      return {
-        width: 880,
-        height: 390,
-        viewBox: "0 0 880 390",
-        label: "相互作用双容水槽",
-        tanks: [
-          { x: 150, y: 42, w: 170, h: 200, name: "水槽1", controlled: false },
-          { x: 540, y: 42, w: 170, h: 200, name: "水槽2", controlled: true },
-        ],
-        pipes: [
-          { d: "M 36 70 H 235" },
-          { d: "M 235 242 V 300 H 625 V 242" },
-          { d: "M 710 190 H 790 V 250 H 850" },
-        ],
-        marks: [{ x: 110, y: 60 }, { x: 430, y: 328 }, { x: 790, y: 176 }],
-      };
-    }
-    const tankW = 108;
-    const gap = 52;
-    const left = 96;
-    const top = 42;
-    const tankH = 180;
-    const width = left + count * tankW + (count - 1) * gap + 90;
-    const height = 330;
-    const tanks = Array.from({ length: count }, (_, index) => ({
-      x: left + index * (tankW + gap),
-      y: top,
-      w: tankW,
-      h: tankH,
-      name: `水槽${index + 1}`,
-      controlled: index === count - 1,
-    }));
-    const pipes = [{ d: `M 24 78 H ${tanks[0].x + 20}` }];
-    for (let index = 0; index < count - 1; index += 1) {
-      const from = tanks[index];
-      const to = tanks[index + 1];
-      const mid = from.x + tankW + gap / 2;
-      pipes.push({ d: `M ${from.x + tankW} ${top + 58} H ${mid} V ${top + 16} H ${to.x}` });
-    }
-    const last = tanks[count - 1];
-    pipes.push({ d: `M ${last.x + tankW} ${top + tankH - 36} H ${last.x + tankW + 28} V ${top + tankH + 16}` });
-    return {
-      width,
-      height,
-      viewBox: `0 0 ${width} ${height}`,
-      pixelWidth: width,
-      pixelHeight: height,
-      label: "串联多容水槽",
-      tanks,
-      pipes,
-      marks: [{ x: 58, y: 68 }, { x: last.x + tankW + 36, y: top + tankH - 8 }],
-    };
+    if (snapshot.kind === "interacting") return stackedTanks(snapshot.levels.length, "相互作用双容水槽", ["水槽1", "水槽2"], true);
+    const names = Array.from({ length: count }, (_, index) => `水槽${index + 1}`);
+    return stackedTanks(count, "串联多容水槽", names, false);
   }
 
   function update(snapshot) {

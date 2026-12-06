@@ -147,13 +147,11 @@ function renderHall() {
     if (!item.available) {
       return `<article class="card reserved">
         <h2>${item.name}</h2>
-        <p>${item.summary}</p>
         <a href="#/lab/${item.id}">查看状态</a>
       </article>`;
     }
     return `<article class="card ready">
       <h2>${item.name}</h2>
-      <p>${item.summary}</p>
       <a class="btn btn-primary" href="#/lab/${item.id}">进入实验</a>
     </article>`;
   }).join("");
