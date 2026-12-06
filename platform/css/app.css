@@ -82,6 +82,8 @@ a { color: #0c5c9c; }
   padding: 22px 0 40px;
 }
 
+.wrap-wide { width: min(1840px, calc(100% - 32px)); }
+
 h1, h2 { line-height: 1.3; margin: 0 0 8px; }
 
 h1 { font-size: 1.7rem; }
@@ -142,7 +144,15 @@ h2 { font-size: 1.15rem; }
   font-weight: 600;
 }
 
-.btn-primary { background: #0c5c9c; color: #fff; }
+.btn-primary {
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b41e28 0%, #c42a2c 52%, #e15a20 100%);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 8px 16px rgba(180, 30, 40, 0.28);
+}
 
 .btn-secondary { background: #e8f1f8; color: #0c3a5e; border-color: #c5d7e6; }
 
@@ -321,11 +331,10 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
 
 .lab-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-columns: 300px minmax(0, 1fr) 420px;
   grid-template-areas:
-    "stage side"
-    "chart side"
-    "script side";
+    "run stage script"
+    "run chart script";
   gap: 16px;
   align-items: start;
 }
@@ -341,11 +350,37 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
 
 .stage { grid-area: stage; }
 
-.side { grid-area: side; min-width: 0; position: sticky; top: 78px; }
+.run-col {
+  grid-area: run;
+  min-width: 0;
+  position: sticky;
+  top: 78px;
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+}
 
 .chart-card { grid-area: chart; }
 
-.script-card { grid-area: script; }
+.script-card {
+  grid-area: script;
+  position: sticky;
+  top: 78px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 96px);
+}
+
+.lab-grid .btn {
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b41e28 0%, #c42a2c 52%, #e15a20 100%);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 16px rgba(180, 30, 40, 0.22);
+}
+
+.lab-grid .transport .btn { flex: 1 1 88px; }
 
 .code-box {
   display: block;
@@ -353,7 +388,8 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  min-height: 320px;
+  min-height: 280px;
+  flex: 1;
   margin-top: 10px;
   padding: 12px 14px;
   border: 1px solid #b7c9d6;
@@ -439,7 +475,11 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
 
 .segment button + button { border-left: 1px solid #d5e3ee; }
 
-.segment button[aria-checked="true"] { background: #0c5c9c; color: #fff; }
+.segment button[aria-checked="true"] {
+  background: linear-gradient(90deg, #b41e28 0%, #c42a2c 52%, #e15a20 100%);
+  color: #fff;
+  font-weight: 700;
+}
 
 .fields {
   display: grid;
@@ -507,16 +547,16 @@ input[type="range"] {
 
 .pending-panel p { margin: 12px 0 16px; }
 
-@media (max-width: 980px) {
+@media (max-width: 1280px) {
   .lab-grid { grid-template-columns: 1fr; }
   .lab-grid {
     grid-template-areas:
+      "run"
       "stage"
-      "side"
       "chart"
       "script";
   }
-  .side { position: static; }
+  .run-col, .script-card { position: static; max-height: none; }
   .login-screen { flex-direction: column; justify-content: center; padding: 28px 20px; }
   .login-intro { align-items: center; }
   .course-name { max-width: 12em; text-align: center; }

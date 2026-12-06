@@ -20,25 +20,41 @@ export function createChart(canvas) {
   const context = canvas.getContext("2d");
   let width = 0;
   let height = 0;
+  let last = null;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
-    canvas.width = Math.floor(width * ratio);
-    canvas.height = Math.floor(height * ratio);
+    const nextWidth = Math.max(1, rect.width);
+    const nextHeight = Math.max(1, rect.height);
+    const nextCanvasWidth = Math.floor(nextWidth * ratio);
+    const nextCanvasHeight = Math.floor(nextHeight * ratio);
+    if (nextCanvasWidth === canvas.width && nextCanvasHeight === canvas.height && width === nextWidth && height === nextHeight) {
+      return false;
+    }
+    width = nextWidth;
+    height = nextHeight;
+    canvas.width = nextCanvasWidth;
+    canvas.height = nextCanvasHeight;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return true;
   }
 
   const observer = new ResizeObserver(() => {
-    resize();
+    if (resize() && last) paint();
   });
   observer.observe(canvas);
   resize();
 
   function draw(snapshot) {
-    if (!width || !height) return;
+    last = snapshot;
+    resize();
+    paint();
+  }
+
+  function paint() {
+    const snapshot = last;
+    if (!snapshot || !width || !height) return;
     const pad = { left: 58, right: 62, top: 34, bottom: 36 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;

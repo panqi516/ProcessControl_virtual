@@ -74,7 +74,7 @@ function route() {
   location.replace("#/hall");
 }
 
-function shell(main) {
+function shell(main, wide) {
   const who = role();
   const review = who === "teacher" ? `<a class="btn btn-ghost" href="#/review">查看提交</a>` : "";
   const label = who === "teacher" ? "教师" : "学生";
@@ -90,7 +90,7 @@ function shell(main) {
         <button id="logout" class="btn btn-ghost" type="button">退出</button>
       </div>
     </header>
-    <main class="wrap">${main}</main>`;
+    <main class="wrap${wide ? " wrap-wide" : ""}">${main}</main>`;
 }
 
 function bindLogout() {
@@ -203,32 +203,15 @@ function renderLab(item) {
     <h1>${item.name}</h1>
     <p class="lead">${item.detail}</p>
     <div class="lab-grid">
-      <section class="card stage">
-        <h2>过程画面</h2>
-        <div id="scene" class="process-frame"></div>
-        <div class="metrics">
-          <div class="metric"><span>仿真时间</span><b id="metric-time">0.00 s</b></div>
-          <div class="metric"><span>运行状态</span><b id="metric-state">未开始</b></div>
-          <div class="metric"><span>控制模式</span><b id="metric-mode">手动</b></div>
-          <div class="metric"><span>进水流量</span><b id="metric-qi">0.000 m³/s</b></div>
-          <div class="metric"><span>目标液位</span><b id="metric-sp">0.000 m</b></div>
-          <div class="metric"><span>被控液位</span><b id="metric-pv">0.000 m</b></div>
-          <div class="metric"><span>偏差</span><b id="metric-error">0.000 m</b></div>
-        </div>
-        <table class="tank-table">
-          <thead><tr><th>水槽</th><th>液位 (m)</th><th>流出 (m³/s)</th></tr></thead>
-          <tbody id="tank-body"></tbody>
-        </table>
-      </section>
-      <aside class="card side">
+      <aside class="card run-col">
         <section class="section">
           <h2>运行</h2>
           <div class="transport">
             <button id="lab-start" class="btn btn-primary" type="button">开始</button>
-            <button id="lab-pause" class="btn btn-secondary" type="button">暂停</button>
-            <button id="lab-step" class="btn btn-secondary" type="button">单步</button>
-            <button id="lab-reset" class="btn btn-quiet" type="button">重置</button>
-            <button id="lab-export" class="btn btn-secondary" type="button">导出 CSV</button>
+            <button id="lab-pause" class="btn btn-primary" type="button">暂停</button>
+            <button id="lab-step" class="btn btn-primary" type="button">单步</button>
+            <button id="lab-reset" class="btn btn-primary" type="button">重置</button>
+            <button id="lab-export" class="btn btn-primary" type="button">导出 CSV</button>
           </div>
           <div class="segment" role="radiogroup" aria-label="仿真速度" style="margin-top:10px">
             <button type="button" data-speed="1" aria-checked="true">1 倍</button>
@@ -264,6 +247,23 @@ function renderLab(item) {
           <p id="submit-status" class="status-line" role="status"></p>
         </section>
       </aside>
+      <section class="card stage">
+        <h2>过程画面</h2>
+        <div id="scene" class="process-frame"></div>
+        <div class="metrics">
+          <div class="metric"><span>仿真时间</span><b id="metric-time">0.00 s</b></div>
+          <div class="metric"><span>运行状态</span><b id="metric-state">未开始</b></div>
+          <div class="metric"><span>控制模式</span><b id="metric-mode">手动</b></div>
+          <div class="metric"><span>进水流量</span><b id="metric-qi">0.000 m³/s</b></div>
+          <div class="metric"><span>目标液位</span><b id="metric-sp">0.000 m</b></div>
+          <div class="metric"><span>被控液位</span><b id="metric-pv">0.000 m</b></div>
+          <div class="metric"><span>偏差</span><b id="metric-error">0.000 m</b></div>
+        </div>
+        <table class="tank-table">
+          <thead><tr><th>水槽</th><th>液位 (m)</th><th>流出 (m³/s)</th></tr></thead>
+          <tbody id="tank-body"></tbody>
+        </table>
+      </section>
       <section class="card chart-card">
         <h2>实时趋势</h2>
         <div id="legend" class="legend"></div>
@@ -274,12 +274,12 @@ function renderLab(item) {
         <textarea id="pid-script" class="code-box" spellcheck="false" aria-label="离散 PID 脚本"></textarea>
         <div class="transport" style="margin-top:10px">
           <button id="pid-apply" class="btn btn-primary" type="button">应用脚本</button>
-          <button id="pid-sample" class="btn btn-secondary" type="button">恢复示例</button>
+          <button id="pid-sample" class="btn btn-primary" type="button">恢复示例</button>
         </div>
         <p id="pid-script-error" class="form-error" role="alert"></p>
         <p id="pid-runtime" class="form-error" role="alert"></p>
       </section>
-    </div>`);
+    </div>`, true);
   bindLogout();
 
   const scene = createScene(document.querySelector("#scene"));
@@ -637,7 +637,7 @@ function renderReview(id) {
   app.innerHTML = shell(`
     <p class="crumb"><a href="#/hall">实验大厅</a> / <a href="#/review">提交记录</a></p>
     <h1 id="review-title">提交详情</h1>
-    <div id="review-body"></div>`);
+    <div id="review-body"></div>`, true);
   bindLogout();
   const body = document.querySelector("#review-body");
   const item = getSubmission(id);
