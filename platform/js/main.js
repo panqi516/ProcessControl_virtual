@@ -326,7 +326,7 @@ function renderLab(item) {
   bindLogout();
 
   const scene = bath
-    ? createPicture(document.querySelector("#scene"), "img/bath-tank.png", "凝固浴水槽")
+    ? createPicture(document.querySelector("#scene"), "img/bath-tank.gif", "凝固浴水槽")
     : createScene(document.querySelector("#scene"));
   const chart = createChart(document.querySelector("#chart"));
   let last = performance.now();

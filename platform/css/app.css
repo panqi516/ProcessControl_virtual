@@ -101,7 +101,7 @@ h2 { font-size: 1.15rem; }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -452,10 +452,7 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
   background: #f3fbfe;
 }
 
-.process-frame svg { display: block; }
-
-.process-frame:has(.process-photo) { background: #000; }
-
+.process-frame svg,
 .process-photo {
   display: block;
   width: 100%;
@@ -609,6 +606,10 @@ input[type="range"] {
   .login-intro { align-items: center; }
   .course-name { max-width: 12em; text-align: center; }
   #chart { height: 260px; }
+}
+
+@media (max-width: 720px) {
+  .cards { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
