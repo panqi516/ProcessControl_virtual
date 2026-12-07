@@ -1,3 +1,4 @@
+import { initialTransferState, validateTransfer, dcGain } from "./transfer.js";
 import { createPid } from "./pid.js";
 import {
   DT,
@@ -63,7 +64,7 @@ export function createExperiment(kind, rawConfig) {
     steps = 0;
     pid.reset();
     if (heat) {
-      state = Array.from({ length: config.order }, () => config.y0);
+      state = initialTransferState(config);
       fillDelay(config.qi);
     } else {
       state = Array.from({ length: tankCount(kind, config) }, () => config.H0);
@@ -101,7 +102,12 @@ export function createExperiment(kind, rawConfig) {
         delayLine.push(qi);
         delayLine.shift();
       }
-      state = stepBathTemperature(config, state, uDelayed, DT);
+      try {
+        state = stepBathTemperature(config, state, uDelayed, DT);
+      } catch(error) {
+        running=false; scriptError=error.message;
+        return history.at(-1).qi;
+      }
     } else {
       state = rk4Step(kind, config, state, qi, DT);
     }
@@ -126,7 +132,7 @@ export function createExperiment(kind, rawConfig) {
 
   function commitBath(next) {
     const merged = { ...config, ...next };
-    merged.qi = Math.min(HEAT_MAX, Math.max(HEAT_MIN, merged.y0 / merged.K));
+    merged.qi = Math.min(HEAT_MAX, Math.max(HEAT_MIN, merged.y0 / dcGain(merged) || 0));
     return commitPlant(merged);
   }
 
@@ -253,6 +259,14 @@ export function createExperiment(kind, rawConfig) {
       if (!Number.isFinite(value) || value < 0) return reject("初始液位须为不小于 0 的数值");
       if (same(value, config.H0)) return { ok: true, errors: [] };
       return commitPlant({ H0: value });
+    },
+    setBathTransfer(num, den) {
+      if (!heat) return reject("仅温度对象支持传递函数");
+      if (running) return reject("请先暂停再修改被控对象模型");
+      try {
+        const coefficients=validateTransfer(num,den);
+        return commitBath({...coefficients,order:coefficients.den.length-1});
+      } catch(error) { return reject(error.message); }
     },
     setBathOrder(value) {
       if (!heat) return reject("只有凝固浴温度对象可以修改阶数");

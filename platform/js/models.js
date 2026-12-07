@@ -1,3 +1,4 @@
+import { validateTransfer, legacyTransfer, stepTransfer } from "./transfer.js";
 /** 三种水槽的线性水阻模型。A 为截面积，R 为水阻。 */
 
 export const DT = 0.02;
@@ -10,6 +11,8 @@ export const HEAT_MAX = 100;
 export function defaultConfig(kind) {
   if (kind === "bath-temp") {
     return {
+      num: [0.8],
+      den: [40, 1],
       order: 1,
       K: 0.8,
       tau: 40,
@@ -43,31 +46,8 @@ export function bathDelaySamples(theta) {
   return Math.min(20000, Math.round(delay / DT));
 }
 
-function bathDerivatives(config, state, uDelayed) {
-  const tau = Math.max(1e-3, config.tau);
-  let incoming = config.K * uDelayed;
-  return state.map((value) => {
-    const slope = (incoming - value) / tau;
-    incoming = value;
-    return slope;
-  });
-}
-
-/** 温度对象：G(s) = K / (Ts+1)^n · e^{-θs}。滞后由调用方按采样保持。 */
 export function stepBathTemperature(config, state, uDelayed, dt) {
-  const tau = Math.max(1e-3, config.tau);
-  const maxH = Math.max(1e-4, tau * 0.5);
-  const substeps = Math.min(80, Math.max(1, Math.ceil(dt / maxH)));
-  const h = dt / substeps;
-  let next = state;
-  for (let index = 0; index < substeps; index += 1) {
-    const k1 = bathDerivatives(config, next, uDelayed);
-    const k2 = bathDerivatives(config, combine(next, k1, h / 2), uDelayed);
-    const k3 = bathDerivatives(config, combine(next, k2, h / 2), uDelayed);
-    const k4 = bathDerivatives(config, combine(next, k3, h), uDelayed);
-    next = next.map((value, i) => value + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
-  }
-  return next.map((value) => (Number.isFinite(value) ? value : config.y0));
+  return stepTransfer(config, state, uDelayed, dt);
 }
 
 function trimNumber(value) {
@@ -121,7 +101,16 @@ export function normalizeConfig(kind, raw) {
     const ki = repair(source.ki, defaults.ki, () => true, "Ki", errors);
     const kd = repair(source.kd, defaults.kd, () => true, "Kd", errors);
     const qi = repair(source.qi, defaults.qi, (n) => n >= HEAT_MIN && n <= HEAT_MAX, "加热功率", errors);
-    return { errors, config: { order, K, tau, theta, y0, sp, kp, ki, kd, qi } };
+    let coefficients;
+    try {
+      coefficients = source.num !== undefined || source.den !== undefined
+        ? validateTransfer(source.num, source.den)
+        : legacyTransfer({order,K,tau});
+    } catch (error) {
+      errors.push(error.message);
+      coefficients = {num:defaults.num.slice(), den:defaults.den.slice()};
+    }
+    return { errors, config: { ...coefficients, order:coefficients.den.length-1, K, tau, theta, y0, sp, kp, ki, kd, qi } };
   }
   const N = kind === "series"
     ? repair(source.N, defaults.N, (n) => Number.isInteger(n) && n >= 2 && n <= 10, "水槽数量", errors)

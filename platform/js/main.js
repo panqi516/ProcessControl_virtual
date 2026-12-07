@@ -1,9 +1,10 @@
+import { transferFormula } from "./transfer.js";
 import { createChart, LEVEL_COLORS } from "./chart.js";
 import { createClock } from "./clock.js";
 import { downloadText, toCsv } from "./csv.js";
 import { createExperiment } from "./experiment.js";
 import { BASIC_EXPERIMENTS, findExperiment } from "./registry.js";
-import { DT, formatTransferFunction } from "./models.js";
+import { DT } from "./models.js";
 import { compileDiscretePid } from "./pid.js";
 import { defaultPidScript } from "./student-pid.js";
 import { createPicture, createScene } from "./scene.js";
@@ -220,9 +221,8 @@ function bathPlantFields() {
   return `
     <p id="plant-tf" class="plant-tf"></p>
     <div class="fields">
-      <label>阶数 n<select id="param-order"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-      <label>增益 K (°C/%)<input id="param-k" type="number" min="0.01" step="0.01"></label>
-      <label>时间常数 T (s)<input id="param-tau" type="number" min="0.1" step="0.1"></label>
+      <label class="wide">分子系数 num<input id="param-num" type="text" spellcheck="false" placeholder="[2 3]"></label>
+      <label class="wide">分母系数 den<input id="param-den" type="text" spellcheck="false" placeholder="[1 4 5]"></label>
       <label>纯滞后 θ (s)<input id="param-theta" type="number" min="0" max="180" step="0.1"></label>
       <label>初始温度 (°C)<input id="param-y0" type="number" min="0" max="200" step="0.1"></label>
     </div>`;
@@ -250,7 +250,7 @@ function renderLab(item) {
     <p class="crumb">${crumb}</p>
     <h1>${item.name}</h1>
     <p class="lead">${item.detail}</p>
-    <div class="lab-grid">
+    <div class="lab-grid${teacher ? " has-model" : ""}">
       <aside class="card run-col">
         <section class="section">
           <h2>运行</h2>
@@ -284,7 +284,7 @@ function renderLab(item) {
             </label>
           </div>
         </section>
-        ${plantSection}
+        ${teacher ? "" : plantSection}
         <section class="section">
           <button id="lab-submit" class="btn btn-primary btn-block" type="button">提交</button>
           <p id="submit-status" class="status-line" role="status"></p>
@@ -312,6 +312,7 @@ function renderLab(item) {
         <div id="legend" class="legend"></div>
         <canvas id="chart" aria-label="${bath ? "温度与加热功率趋势" : "液位与流量趋势，液位用左侧坐标，流量用右侧坐标"}"></canvas>
       </section>
+      ${teacher ? `<section class="card plant-card"><h2>被控对象模型</h2>${bathPlantFields()}<p class="hint">系数按 s 的降幂排列，支持空格或逗号分隔；暂停后可修改，点击应用将重置实验。分母支持 1–8 阶。</p><button id="plant-apply" class="btn btn-primary" type="button">应用模型并重置</button><p id="form-error" class="form-error" role="alert"></p><p id="cap-note" class="hint" hidden>记录已达上限，较早的数据已滚动删除。</p></section>` : ""}
       <section class="card script-card">
         <h2>离散 PID 脚本</h2>
         <textarea id="pid-script" class="code-box" spellcheck="false" aria-label="离散 PID 脚本"></textarea>
@@ -364,7 +365,11 @@ function renderLab(item) {
     const order = document.querySelector("#param-order");
     if (order) order.value = String(config.order);
     const formula = document.querySelector("#plant-tf");
-    if (formula) formula.textContent = formatTransferFunction(config);
+    if (formula) formula.innerHTML = transferFormula(config);
+    for (const [id,key] of [["#param-num","num"],["#param-den","den"]]) {
+      const node=document.querySelector(id);
+      if(node) node.value=`[${config[key].join(" ")}]`;
+    }
     const slider = document.querySelector("#param-qi");
     if (exp.mode === "manual") slider.value = String(config.qi);
     document.querySelector("#qi-readout").textContent = Number(slider.value).toFixed(bath ? 2 : 3);
@@ -408,7 +413,7 @@ function renderLab(item) {
     document.querySelectorAll("[data-speed]").forEach((button) => {
       button.setAttribute("aria-checked", String(Number(button.dataset.speed) === snap.speed));
     });
-    for (const id of ["#param-n", "#param-a", "#param-r", "#param-r1", "#param-r2", "#param-h0", "#param-order", "#param-k", "#param-tau", "#param-theta", "#param-y0"]) {
+    for (const id of ["#param-n", "#param-a", "#param-r", "#param-r1", "#param-r2", "#param-h0", "#param-order", "#param-k", "#param-tau", "#param-theta", "#param-y0", "#param-num", "#param-den", "#plant-apply"]) {
       const node = document.querySelector(id);
       if (node) node.disabled = snap.running;
     }
@@ -516,6 +521,12 @@ function renderLab(item) {
   bindPlant("#param-tau", (value) => exp.setBathTau(value));
   bindPlant("#param-theta", (value) => exp.setBathDelay(value));
   bindPlant("#param-y0", (value) => exp.setBathInitial(value));
+  const applyModel=document.querySelector("#plant-apply");
+  if(applyModel) applyModel.addEventListener("click",()=>{
+    const result=exp.setBathTransfer(document.querySelector("#param-num").value,document.querySelector("#param-den").value);
+    showError(result.ok ? "" : result.errors[0]);
+    if(result.ok) { fillForm(); persist(); }
+  });
   const count = document.querySelector("#param-n");
   if (count) {
     count.addEventListener("change", () => {
