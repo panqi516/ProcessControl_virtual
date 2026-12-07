@@ -98,6 +98,22 @@ function interactingTanks() {
   };
 }
 
+export function createPicture(container, src, label) {
+  container.replaceChildren();
+  const img = document.createElement("img");
+  img.className = "process-photo";
+  img.src = src;
+  img.alt = label;
+  container.appendChild(img);
+  return {
+    update() {},
+    tick() {},
+    destroy() {
+      container.replaceChildren();
+    },
+  };
+}
+
 export function createScene(container) {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let svg = null;

@@ -6,7 +6,7 @@ import { BASIC_EXPERIMENTS, findExperiment } from "./registry.js";
 import { DT, formatTransferFunction } from "./models.js";
 import { compileDiscretePid } from "./pid.js";
 import { defaultPidScript } from "./student-pid.js";
-import { createScene } from "./scene.js";
+import { createPicture, createScene } from "./scene.js";
 import { addSubmission, ensureDemoBaseline, getSubmission, listSubmissions } from "./demo-store.js";
 import { buildSubmission } from "./submissions.js";
 import {
@@ -325,7 +325,9 @@ function renderLab(item) {
     </div>`, true);
   bindLogout();
 
-  const scene = createScene(document.querySelector("#scene"));
+  const scene = bath
+    ? createPicture(document.querySelector("#scene"), "img/bath-tank.png", "凝固浴水槽")
+    : createScene(document.querySelector("#scene"));
   const chart = createChart(document.querySelector("#chart"));
   let last = performance.now();
   let raf = 0;

@@ -454,6 +454,14 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
 
 .process-frame svg { display: block; }
 
+.process-frame:has(.process-photo) { background: #000; }
+
+.process-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
