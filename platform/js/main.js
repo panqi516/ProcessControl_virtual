@@ -290,6 +290,7 @@ function renderLab(item) {
           <p id="submit-status" class="status-line" role="status"></p>
         </section>
       </aside>
+      <div class="lab-center">
       <section class="card stage">
         <h2>过程画面</h2>
         <div id="scene" class="process-frame"></div>
@@ -313,6 +314,7 @@ function renderLab(item) {
         <canvas id="chart" aria-label="${bath ? "温度与加热功率趋势" : "液位与流量趋势，液位用左侧坐标，流量用右侧坐标"}"></canvas>
       </section>
       ${teacher ? `<section class="card plant-card"><h2>被控对象模型</h2>${bathPlantFields()}<p class="hint">系数按 s 的降幂排列，支持空格或逗号分隔；暂停后可修改，点击应用将重置实验。分母支持 1–8 阶。</p><button id="plant-apply" class="btn btn-primary" type="button">应用模型并重置</button><p id="form-error" class="form-error" role="alert"></p><p id="cap-note" class="hint" hidden>记录已达上限，较早的数据已滚动删除。</p></section>` : ""}
+      </div>
       <section class="card script-card">
         <h2>离散 PID 脚本</h2>
         <textarea id="pid-script" class="code-box" spellcheck="false" aria-label="离散 PID 脚本"></textarea>

@@ -370,14 +370,20 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
 .lead { margin: 0 0 16px; max-width: 70rem; }
 
 .lab-grid {
+  --lab-side-height: calc(100dvh - 96px);
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr) 504px;
-  column-gap: 19px;
-  grid-template-areas:
-    "run stage script"
-    "run chart script";
-  gap: 16px;
+  grid-template-areas: "run center script";
+  gap: 16px 19px;
   align-items: start;
+}
+
+.lab-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
 .stage,
@@ -396,7 +402,7 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
   min-width: 0;
   position: sticky;
   top: 78px;
-  max-height: calc(100vh - 96px);
+  height: var(--lab-side-height);
   overflow: auto;
 }
 
@@ -408,8 +414,12 @@ input:disabled, select:disabled { background: #eef3f6; color: #5d7386; }
   top: 78px;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 96px);
+  height: var(--lab-side-height);
+  min-height: 0;
+  overflow: auto;
 }
+
+.lab-grid .code-box { min-height: 0; }
 
 .lab-grid .btn {
   border: 0;
@@ -598,11 +608,11 @@ input[type="range"] {
   .lab-grid {
     grid-template-areas:
       "run"
-      "stage"
-      "chart"
+      "center"
       "script";
   }
-  .run-col, .script-card { position: static; max-height: none; }
+  .run-col, .script-card { position: static; height: auto; max-height: none; }
+  .lab-grid .code-box { min-height: 280px; }
   .login-screen { flex-direction: column; justify-content: center; padding: 28px 20px; }
   .login-intro { align-items: center; }
   .course-name { max-width: 12em; text-align: center; }
@@ -621,9 +631,6 @@ input[type="range"] {
   .wrap { width: min(100% - 20px, 1180px); }
 }
 
-/* Keep the middle column unchanged: side widths save 6px, gaps use 6px. */
-.lab-grid { column-gap: 19px; }
-.lab-grid.has-model { grid-template-areas: "run stage script" "run chart script" "run plant script"; }
 .plant-card { grid-area: plant; min-width: 0; }
 .plant-card .plant-tf { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; padding:16px; font-family:Cambria,"Times New Roman",serif; font-size:1.35rem; }
 .tf-fraction { display:inline-flex; flex-direction:column; align-items:stretch; text-align:center; }
@@ -631,6 +638,3 @@ input[type="range"] {
 .tf-fraction > span:first-child { border-bottom:1px solid currentColor; }
 #param-num, #param-den { font-family:Consolas,monospace; }
 #plant-apply { margin-top:12px; }
-@media (max-width:1280px) {
-  .lab-grid.has-model { grid-template-areas:"run" "stage" "chart" "plant" "script"; }
-}
